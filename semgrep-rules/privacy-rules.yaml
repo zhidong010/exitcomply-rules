@@ -1,0 +1,123 @@
+rules:
+  # Rule 1: Hardcoded API keys / secrets
+  - id: gdpr-hardcoded-secret
+    patterns:
+      - pattern: $KEY = "..."
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: "(?i).*(key|secret|token|password|passwd|pwd|api|credential).*"
+    message: "Potential hardcoded secret/API key detected. GDPR Art.32 requires secure credential management."
+    languages: [javascript, typescript, python]
+    severity: ERROR
+    metadata:
+      gdpr_article: "Art.32"
+      category: "data-protection"
+
+  # Rule 2: Personal data stored in plaintext (no encryption)
+  - id: gdpr-plaintext-personal-data-storage
+    patterns:
+      - pattern: |
+          $DB.table("users").insert({..., password: $PW, ...})
+      - pattern-not: |
+          $DB.table("users").insert({..., password: bcrypt.hash($PW), ...})
+    message: "User password stored without hashing. GDPR Art.32 requires appropriate security of processing."
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      gdpr_article: "Art.32(1)(a)"
+      category: "data-security"
+
+  # Rule 3: Missing consent check before tracking/analytics
+  - id: gdpr-missing-consent-analytics
+    pattern: |
+      analytics.track($EVENT, {..., email: $EMAIL, ...})
+    message: "Analytics tracking with PII without explicit consent check. GDPR Art.6 requires lawful basis."
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      gdpr_article: "Art.6(1)(a)"
+      category: "consent"
+
+  # Rule 4: Logging sensitive data
+  - id: gdpr-logging-sensitive-data
+    pattern-either:
+      - pattern: |
+          console.log({..., password: $X, ...})
+      - pattern: |
+          console.log({..., token: $X, ...})
+      - pattern: |
+          console.log({..., creditCard: $X, ...})
+    message: "Sensitive data found in logs. GDPR Art.32 requires protection of personal data in logs."
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      gdpr_article: "Art.32"
+      category: "data-protection"
+
+  # Rule 5: Missing data deletion function (Right to erasure)
+  - id: gdpr-missing-right-to-erasure
+    pattern-either:
+      - pattern: |
+          function deleteUser($ID) { ... }
+      - pattern: |
+          async function deleteUserData($ID) { ... }
+    message: "Data deletion function found (good practice for GDPR Art.17 compliance)."
+    languages: [javascript, typescript]
+    severity: INFO
+    metadata:
+      gdpr_article: "Art.17"
+      category: "positive-finding"
+
+  # Rule 6: Insecure data transmission (HTTP)
+  - id: gdpr-insecure-http
+    pattern: |
+      fetch("http://..." + $SENSITIVE)
+    message: "Insecure HTTP transmission for potentially sensitive data. GDPR Art.32 requires encryption in transit."
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      gdpr_article: "Art.32(1)(a)"
+      category: "data-transmission"
+
+  # Rule 7: Third-party data sharing without DPA
+  - id: gdpr-third-party-data-sharing
+    pattern: |
+      $API.send({..., user_data: $DATA, ...})
+    message: "Third-party data sharing detected. Ensure Data Processing Agreement (DPA) is in place. GDPR Art.28."
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      gdpr_article: "Art.28"
+      category: "data-sharing"
+
+  # Rule 8: Cookie setting without consent
+  - id: gdpr-cookie-without-consent
+    pattern: |
+      document.cookie = "..."
+    message: "Cookie set without consent check. GDPR Art.7 requires explicit consent for non-essential cookies."
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      gdpr_article: "Art.7"
+      category: "consent"
+
+  # Rule 9: SQL injection risk (personal data exposure)
+  - id: gdpr-sql-injection-risk
+    pattern: |
+      $DB.query("SELECT * FROM users WHERE " + $INPUT)
+    message: "SQL injection risk in user data query. GDPR Art.32 requires appropriate technical measures."
+    languages: [javascript, typescript, python]
+    severity: ERROR
+    metadata:
+      gdpr_article: "Art.32"
+      category: "data-security"
+
+  # Rule 10: Email address in code (potential PII exposure)
+  - id: gdpr-pii-hardcoded-email
+    pattern-regex: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'
+    message: "Hardcoded email address found in source code. Potential PII exposure."
+    languages: [javascript, typescript, python]
+    severity: INFO
+    metadata:
+      gdpr_article: "Art.5(1)(f)"
+      category: "data-minimization"
